@@ -8,6 +8,10 @@ void main() {
 
     expect(find.text("主页"), findsOneWidget);
     expect(find.text("进入编辑页（可测试侧滑返回）"), findsOneWidget);
+    expect(find.text("PageView 手势竞争"), findsOneWidget);
+    expect(find.text("ListView / NestedScrollView"), findsOneWidget);
+    expect(find.text("键盘弹起"), findsOneWidget);
+    expect(find.text("深色模式"), findsOneWidget);
 
     await tester.tap(find.text("进入编辑页（可测试侧滑返回）"));
     await tester.pumpAndSettle();
