@@ -16,6 +16,8 @@ void main() {
   testWidgets("delegated transition adds parallax and dim on iOS", (
     tester,
   ) async {
+    const hostKey = ValueKey<String>("ios_transition_host");
+
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(platform: TargetPlatform.iOS),
@@ -25,7 +27,8 @@ void main() {
               builder: (_) => const SizedBox.shrink(),
             );
 
-            return route.delegatedTransition!(
+            final transitionedChild =
+                route.delegatedTransition!(
                   context,
                   const AlwaysStoppedAnimation<double>(1),
                   const AlwaysStoppedAnimation<double>(1),
@@ -33,26 +36,34 @@ void main() {
                   const SizedBox.expand(),
                 ) ??
                 const SizedBox.shrink();
+
+            return KeyedSubtree(key: hostKey, child: transitionedChild);
           },
         ),
       ),
     );
 
-    final parallax = tester.widget<FractionalTranslation>(
-      find.byType(FractionalTranslation),
+    final parallaxFinder = find.descendant(
+      of: find.byKey(hostKey),
+      matching: find.byType(FractionalTranslation),
     );
+    expect(parallaxFinder, findsOneWidget);
+
+    final parallax = tester.widget<FractionalTranslation>(parallaxFinder);
     expect(parallax.translation.dx, closeTo(-0.08, 0.0001));
 
-    final opacity = tester.widget<Opacity>(
-      find.descendant(
-        of: find.byType(FractionalTranslation),
-        matching: find.byType(Opacity),
-      ),
+    final opacityFinder = find.descendant(
+      of: parallaxFinder,
+      matching: find.byType(Opacity),
     );
+    expect(opacityFinder, findsOneWidget);
+
+    final opacity = tester.widget<Opacity>(opacityFinder);
     expect(opacity.opacity, closeTo(0.08, 0.0001));
   });
 
   testWidgets("delegated transition is passthrough on Android", (tester) async {
+    const hostKey = ValueKey<String>("android_transition_host");
     const childKey = ValueKey<String>("delegated_child");
 
     await tester.pumpWidget(
@@ -64,7 +75,8 @@ void main() {
               builder: (_) => const SizedBox.shrink(),
             );
 
-            return route.delegatedTransition!(
+            final transitionedChild =
+                route.delegatedTransition!(
                   context,
                   const AlwaysStoppedAnimation<double>(1),
                   const AlwaysStoppedAnimation<double>(1),
@@ -72,12 +84,20 @@ void main() {
                   const SizedBox(key: childKey),
                 ) ??
                 const SizedBox.shrink();
+
+            return KeyedSubtree(key: hostKey, child: transitionedChild);
           },
         ),
       ),
     );
 
     expect(find.byKey(childKey), findsOneWidget);
-    expect(find.byType(FractionalTranslation), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(hostKey),
+        matching: find.byType(FractionalTranslation),
+      ),
+      findsNothing,
+    );
   });
 }
