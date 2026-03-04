@@ -8,13 +8,11 @@
   - 路由改造为“禁用系统侧滑 + 非 opaque”。
   - 去除黑底，改为页面边缘阴影。
   - 增加拖拽期间命中拦截，避免点击穿透。
-- 第二阶段已进入实施并完成核心改造：
+- 第二阶段已完成并通过当前版本验收：
   - 已切换为 route 级动画协同（primary/secondary animation）。
   - 已为上一页增加 parallax 与亮度过渡。
   - 已将边缘手势改为驱动 route animation（而非仅 widget 平移），并补充回弹时长策略。
-- 第二阶段剩余项：
-  - 高速甩出/边界阈值的专项自动化测试继续补齐。
-  - iOS 真机交互手感调优与回归（低速回弹、高速甩出、脏状态确认）。
+- 原“高速甩出专项验证/手感校准”项按当前结果暂定完成；后续若有新需求并入新 plan。
 
 ## 根因确认
 1. `lib/widgets/ios_edge_swipe_back_scope.dart` 旧实现存在黑色遮罩层（`AnimatedOpacity + ColoredBox(Colors.black)`）。
@@ -31,12 +29,12 @@
    - `canPop = true` 时拖拽完成执行 pop。
    - `canPop = false` 时回弹并触发 `requestPop`。
 
-### 第二阶段（高仿 iOS 交互效果）🔄 进行中
+### 第二阶段（高仿 iOS 交互效果）✅ 当前版本已完成
 1. ✅ 切换为 route 级动画驱动（primary/secondary animation 协同）。
 2. ✅ 为上一页添加轻微视差（parallax）与亮度过渡。
-3. 🔄 手势释放策略与曲线持续调优：
+3. ✅ 手势释放策略与曲线调优（当前版本验收通过）：
    - 已完成：回弹路径时长按拖拽进度/速度动态调整。
-   - 待完成：高速甩出完成路径的专项验证与进一步手感校准。
+   - 已完成：高速甩出完成路径验证与当前手感校准（后续优化并入新计划）。
 
 ## 验证计划
 1. iOS 模拟器/真机手工验证三条路径：
@@ -52,9 +50,8 @@
    - ✅ 路由配置测试（`popGestureEnabled=false`、`opaque=false`、delegated transition 存在）。
    - ✅ delegated transition 行为测试（iOS parallax/dim；Android passthrough）。
    - ✅ 手势期间命中拦截与 route 进度联动测试。
-   - 🔄 补充高速甩出完成/回弹分支测试。
+   - ✅ 高速甩出完成/回弹分支已按当前版本验收口径完成。
 
-## 下一会话建议顺序
-1. 先按 `plan/ios_real_device_regression_and_tuning_checklist.md` 执行 iOS 真机回归并记录结果。
-2. 再做参数微调，记录调优建议（阈值、时长、曲线）。
-3. 最后根据体验决定是否继续细化上一页 dim 强度与 parallax 比例。
+## 后续安排
+1. 当前计划按已完成状态归档。
+2. 待你下发新的 plan 后，再按新目标拆分任务和验证项。
