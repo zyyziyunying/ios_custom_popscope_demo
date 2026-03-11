@@ -1,7 +1,9 @@
-# 《完成》Example 文档（iOS 自定义侧滑回归场景）
+# example_completion.md
+
+> iOS 自定义侧滑回归 Example 说明
 
 ## 1. 结论
-当前 Example 已完成配置化改造，可覆盖回归清单 `progress/2026-03-04-ios-regression.md` 中 `#50-55` 的场景：
+当前 Example 已完成配置化改造，可覆盖 2026-03-04 那轮 iOS 回归中关注的场景：
 - `PageView` 横向手势竞争
 - `ListView / NestedScrollView` 纵向滚动共存
 - 键盘弹起场景
@@ -54,3 +56,5 @@ flutter test
 ```
 
 > 说明：该 Example 目标是“回归验证可复用”，不是视觉最终稿；如后续要给业务/QA 使用，可在此基础上继续加参数面板和操作日志。
+
+> 文档维护约定：跨文档引用优先写文件名，不硬编码相对路径；如需补充语义，再在文件名后附中文说明。
