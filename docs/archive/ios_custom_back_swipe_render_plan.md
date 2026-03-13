@@ -2,7 +2,7 @@
 
 > iOS 自定义侧滑返回渲染改造计划
 
-> 文档维护约定：跨文档引用优先写文件名，不硬编码相对路径；代码定位再写具体文件路径。
+> 文档维护约定：跨文档引用优先写文件名，不硬编码相对路径；计划/归档文档以模块级说明为主，不维护细粒度代码路径；如需稳定入口，优先在模块内维护代码索引文档。
 
 ## 背景与问题
 当前自定义侧滑返回方案在拖拽时底部出现黑色区域；原生 iOS 交互中，当前页右移时应露出上一页内容，并带有轻微视差和层次过渡。
@@ -19,7 +19,7 @@
 - 原“高速甩出专项验证/手感校准”项按当前结果暂定完成；后续若有新需求并入新 plan。
 
 ## 根因确认
-1. `lib/widgets/ios_edge_swipe_back_scope.dart` 旧实现存在黑色遮罩层（`AnimatedOpacity + ColoredBox(Colors.black)`）。
+1. 边缘手势组件旧实现存在黑色遮罩层（`AnimatedOpacity + ColoredBox(Colors.black)`）。
 2. 旧路由实现受 `MaterialPageRoute` 约束（`opaque = true`），导致路由栈下层无法自然透出。
 3. 仅在 widget 层平移当前页时，难以完整协同上一页 transition（parallax / dim 细节不足）。
 

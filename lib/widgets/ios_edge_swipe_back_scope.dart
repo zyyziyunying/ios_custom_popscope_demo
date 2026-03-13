@@ -1,9 +1,8 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
-
-import "../navigation/no_pop_gesture_material_page_route.dart";
 
 @visibleForTesting
 const ValueKey<String> iosEdgeSwipeHotZoneKey = ValueKey<String>(
@@ -15,7 +14,12 @@ const ValueKey<String> iosEdgeSwipeBlockerKey = ValueKey<String>(
   "ios_edge_swipe_blocker",
 );
 
-/// Intercepts back actions and adds a Flutter-driven left-edge swipe on iOS.
+@visibleForTesting
+const ValueKey<String> iosEdgeSwipeHintKey = ValueKey<String>(
+  "ios_edge_swipe_hint",
+);
+
+/// Intercepts back actions and adds a blocked-state edge hint on iOS.
 class IosEdgeSwipeBackScope extends StatefulWidget {
   const IosEdgeSwipeBackScope({
     super.key,
@@ -41,7 +45,7 @@ class IosEdgeSwipeBackScope extends StatefulWidget {
   /// Horizontal velocity threshold in pixels/second.
   final double velocityThreshold;
 
-  /// Pop completion threshold in [0, 1], based on dragged page progress.
+  /// Reserved for future blocked-state tuning to keep the API stable for now.
   final double completeProgressThreshold;
 
   @override
@@ -49,31 +53,28 @@ class IosEdgeSwipeBackScope extends StatefulWidget {
 }
 
 class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
+  static const double _kMaxHintExtent = 8;
+  static const double _kHintExtentFactor = 0.12;
+
   double _dragDistance = 0;
-  double _pageWidth = 1;
+  double _hintExtent = 0;
   bool _isGestureSessionActive = false;
-  bool _isRouteDrivenGesture = false;
   bool _isSettling = false;
+  Duration _hintAnimationDuration = Duration.zero;
 
   bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
 
-  double get _progress => (_dragDistance / _pageWidth).clamp(0.0, 1.0);
-
-  NoPopGestureMaterialPageRoute<dynamic>? get _currentRoute {
-    final route = ModalRoute.of(context);
-    if (route is NoPopGestureMaterialPageRoute<dynamic>) {
-      return route;
-    }
-
-    return null;
-  }
+  bool get _useBlockedEdgeHint => _isIos && !widget.canPop;
 
   Duration _resolveReboundDuration(double velocity) {
-    final velocityFactor = (velocity.abs() / widget.velocityThreshold).clamp(
+    final safeVelocityThreshold = widget.velocityThreshold <= 0
+        ? 1.0
+        : widget.velocityThreshold;
+    final velocityFactor = (velocity.abs() / safeVelocityThreshold).clamp(
       0.0,
       2.0,
     );
-    final progressFactor = _progress.clamp(0.0, 1.0);
+    final progressFactor = (_hintExtent / _kMaxHintExtent).clamp(0.0, 1.0);
 
     final milliseconds = (220 - (40 * progressFactor) - (45 * velocityFactor))
         .round()
@@ -82,67 +83,73 @@ class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
     return Duration(milliseconds: milliseconds);
   }
 
-  void _onDragStart(DragStartDetails details) {
-    if (_isSettling) {
-      return;
+  @override
+  void didUpdateWidget(covariant IosEdgeSwipeBackScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.canPop != widget.canPop) {
+      _resetHintState();
     }
-
-    final route = _currentRoute;
-    final canUseRouteDriver = route?.startUserDragBackGesture() ?? false;
-
-    if (route != null && !canUseRouteDriver) {
-      return;
-    }
-
-    setState(() {
-      _isGestureSessionActive = true;
-      _isRouteDrivenGesture = canUseRouteDriver;
-      if (_isRouteDrivenGesture && route != null) {
-        _dragDistance = route.backSwipeProgress * _pageWidth;
-      }
-    });
   }
 
-  void _onDragUpdate(DragUpdateDetails details) {
-    if (!_isGestureSessionActive || _isSettling) {
-      return;
-    }
-
-    final delta = details.delta.dx;
-    if (delta <= 0) {
-      return;
-    }
-
-    if (_isRouteDrivenGesture) {
-      _currentRoute?.updateUserDragBackGesture(delta / _pageWidth);
-    }
-
-    final nextDistance = (_dragDistance + delta).clamp(0.0, _pageWidth);
-    setState(() {
-      _dragDistance = nextDistance;
-    });
-  }
-
-  Future<void> _reboundAfterSwipe(double velocity) async {
-    if (_isRouteDrivenGesture) {
-      await _currentRoute?.cancelUserDragBackGesture(
-        duration: _resolveReboundDuration(velocity),
-      );
-    }
-
+  void _resetHintState({Duration duration = Duration.zero}) {
     if (!mounted) {
       return;
     }
 
     setState(() {
       _dragDistance = 0;
+      _hintExtent = 0;
       _isGestureSessionActive = false;
-      _isRouteDrivenGesture = false;
+      _hintAnimationDuration = duration;
+    });
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    if (_isSettling || !_useBlockedEdgeHint) {
+      return;
+    }
+
+    setState(() {
+      _isGestureSessionActive = true;
+      _hintAnimationDuration = Duration.zero;
+    });
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (!_isGestureSessionActive || _isSettling || !_useBlockedEdgeHint) {
+      return;
+    }
+
+    final nextDistance = math.max(0.0, _dragDistance + details.delta.dx);
+    final nextHintExtent = math.min(
+      nextDistance * _kHintExtentFactor,
+      _kMaxHintExtent,
+    );
+
+    setState(() {
+      _dragDistance = nextDistance;
+      _hintExtent = nextHintExtent;
+    });
+  }
+
+  Future<void> _reboundAfterSwipe(double velocity) async {
+    final duration = _resolveReboundDuration(velocity);
+    _resetHintState(duration: duration);
+
+    await Future<void>.delayed(duration);
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _hintAnimationDuration = Duration.zero;
     });
   }
 
   Future<void> _onDragEnd(DragEndDetails details) async {
-    if (!_isGestureSessionActive || _isSettling) {
+    if (!_isGestureSessionActive || _isSettling || !_useBlockedEdgeHint) {
       return;
     }
 
@@ -151,33 +158,12 @@ class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
     final velocity = details.primaryVelocity ?? 0;
     final shouldCompleteByDistance = _dragDistance >= widget.distanceThreshold;
     final shouldCompleteByVelocity = velocity >= widget.velocityThreshold;
-    final shouldCompleteByProgress =
-        _progress >= widget.completeProgressThreshold;
-
-    final shouldComplete =
-        shouldCompleteByDistance ||
-        shouldCompleteByVelocity ||
-        shouldCompleteByProgress;
+    final shouldComplete = shouldCompleteByDistance || shouldCompleteByVelocity;
 
     try {
-      if (!shouldComplete) {
-        await _reboundAfterSwipe(velocity);
-        return;
-      }
-
-      if (!widget.canPop) {
-        await _reboundAfterSwipe(velocity);
+      await _reboundAfterSwipe(velocity);
+      if (shouldComplete) {
         widget.onPopRequested();
-        return;
-      }
-
-      if (_isRouteDrivenGesture) {
-        _currentRoute?.finishUserDragBackGesture();
-      }
-
-      final didPop = await Navigator.of(context).maybePop();
-      if (!didPop && mounted) {
-        await _reboundAfterSwipe(velocity);
       }
     } finally {
       _isSettling = false;
@@ -185,7 +171,7 @@ class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
   }
 
   void _onDragCancel() {
-    if (_isSettling || !_isGestureSessionActive) {
+    if (_isSettling || !_isGestureSessionActive || !_useBlockedEdgeHint) {
       return;
     }
 
@@ -197,33 +183,36 @@ class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
     );
   }
 
-  Widget _buildPageEdgeShadow(bool hasOffset) {
-    if (!hasOffset) {
-      return const SizedBox.shrink();
-    }
+  Widget _buildEdgeHint() {
+    final hintOpacity = (_hintExtent / _kMaxHintExtent).clamp(0.0, 1.0);
 
-    final shadowOpacity = (0.45 * _progress).clamp(0.0, 0.45);
-
-    return Positioned.fill(
+    return Positioned(
+      left: 0,
+      top: 0,
+      bottom: 0,
       child: IgnorePointer(
-        child: Opacity(
-          opacity: shadowOpacity,
-          child: Transform.translate(
-            offset: Offset(_dragDistance - 18, 0),
-            child: const Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: 18,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [Color(0x00000000), Color(0x44000000)],
-                    ),
-                  ),
-                ),
+        child: AnimatedOpacity(
+          duration: _hintAnimationDuration,
+          curve: Curves.easeOutCubic,
+          opacity: hintOpacity,
+          child: AnimatedContainer(
+            key: iosEdgeSwipeHintKey,
+            duration: _hintAnimationDuration,
+            curve: Curves.easeOutCubic,
+            width: _hintExtent,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0x334A90E2), Color(0x004A90E2)],
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x22000000),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
+              ],
             ),
           ),
         ),
@@ -231,8 +220,9 @@ class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
     );
   }
 
-  Widget _buildDragBlocker(bool hasOffset) {
-    if (!hasOffset) {
+  Widget _buildDragBlocker() {
+    final shouldBlock = _isGestureSessionActive || _hintExtent > 0.1;
+    if (!shouldBlock) {
       return const SizedBox.shrink();
     }
 
@@ -247,56 +237,41 @@ class _IosEdgeSwipeBackScopeState extends State<IosEdgeSwipeBackScope> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _pageWidth = constraints.maxWidth <= 0 ? 1 : constraints.maxWidth;
-
-        final baseContent = PopScope(
-          canPop: widget.canPop,
-          onPopInvokedWithResult: (didPop, result) {
-            if (!didPop) {
-              widget.onPopRequested();
-            }
-          },
-          child: widget.child,
-        );
-
-        final hasOffset = _dragDistance > 0.1;
-        final useRouteDrivenAnimation = _isRouteDrivenGesture;
-        final translatedContent = Transform.translate(
-          offset: Offset(_dragDistance, 0),
-          child: baseContent,
-        );
-
-        if (!_isIos) {
-          return hasOffset ? translatedContent : baseContent;
+    final baseContent = PopScope(
+      canPop: widget.canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          widget.onPopRequested();
         }
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            useRouteDrivenAnimation
-                ? baseContent
-                : (hasOffset ? translatedContent : baseContent),
-            if (!useRouteDrivenAnimation) _buildPageEdgeShadow(hasOffset),
-            _buildDragBlocker(hasOffset),
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: widget.edgeWidth,
-              child: GestureDetector(
-                key: iosEdgeSwipeHotZoneKey,
-                behavior: HitTestBehavior.translucent,
-                onHorizontalDragStart: _onDragStart,
-                onHorizontalDragUpdate: _onDragUpdate,
-                onHorizontalDragEnd: _onDragEnd,
-                onHorizontalDragCancel: _onDragCancel,
-              ),
-            ),
-          ],
-        );
       },
+      child: widget.child,
+    );
+
+    if (!_useBlockedEdgeHint) {
+      return baseContent;
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        baseContent,
+        _buildEdgeHint(),
+        _buildDragBlocker(),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: widget.edgeWidth,
+          child: GestureDetector(
+            key: iosEdgeSwipeHotZoneKey,
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: _onDragStart,
+            onHorizontalDragUpdate: _onDragUpdate,
+            onHorizontalDragEnd: _onDragEnd,
+            onHorizontalDragCancel: _onDragCancel,
+          ),
+        ),
+      ],
     );
   }
 }

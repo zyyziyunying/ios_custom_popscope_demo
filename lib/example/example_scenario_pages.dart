@@ -89,7 +89,7 @@ final UnmodifiableListView<SwipeDemoScenarioConfig> swipeDemoScenarioConfigs =
       SwipeDemoScenarioConfig(
         id: "dark_mode",
         menuTitle: "深色模式",
-        menuDescription: "覆盖深色模式下 dim/阴影观感",
+        menuDescription: "覆盖深色模式下返回过渡与边缘提示阴影观感",
         pageTitle: "深色模式场景",
         bodyBuilder: _buildDarkModeBody,
         statusBuilder: _buildDarkModeStatus,
@@ -107,7 +107,8 @@ Widget _buildBasicEditBody(
       const Text(
         "测试方式：\n"
         "- 点导航栏返回\n"
-        "- iOS 从左边缘向右滑（跟手动画）\n"
+        "- iOS 可返回时从左边缘向右滑（原生侧滑）\n"
+        "- iOS 不可返回时从左边缘向右滑（边缘提示）\n"
         "- Android 系统返回",
       ),
       const SizedBox(height: 16),
@@ -279,7 +280,7 @@ Widget _buildDarkModeBody(
   return ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const Text("验证点：深色模式下 dim/阴影与内容层次是否自然。"),
+      const Text("验证点：深色模式下返回过渡与边缘提示阴影是否自然。"),
       const SizedBox(height: 16),
       Container(
         height: 180,

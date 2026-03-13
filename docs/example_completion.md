@@ -1,13 +1,13 @@
 # example_completion.md
 
-> iOS 自定义侧滑回归 Example 说明
+> iOS 原生侧滑 / 禁止态边缘提示回归 Example 说明
 
 ## 1. 结论
 当前 Example 已完成配置化改造，可覆盖 2026-03-04 那轮 iOS 回归中关注的场景：
 - `PageView` 横向手势竞争
 - `ListView / NestedScrollView` 纵向滚动共存
 - 键盘弹起场景
-- 深色模式下 dim/阴影视觉检查
+- 深色模式下返回过渡与边缘提示阴影视觉检查
 
 同时保留基础编辑场景（可返回/不可返回 + 脏状态弹窗），用于日常快速验证。
 
@@ -32,7 +32,8 @@
 - 文件：`lib/main.dart`
 - 负责：
   - 从 `swipeDemoScenarioConfigs` 读取主场景与专项场景
-  - 统一使用 `NoPopGestureMaterialPageRoute` 跳转
+  - 统一使用支持原生 iOS 侧滑的页面路由跳转
+  - 禁止态返回提示仍由 `IosEdgeSwipeBackScope` 承接
 
 ## 3. 已完成场景清单
 1. 基础编辑场景（主入口）

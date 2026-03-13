@@ -1,7 +1,6 @@
 import "package:flutter/material.dart";
 
 import "example/example_scenario_pages.dart";
-import "navigation/no_pop_gesture_material_page_route.dart";
 
 void main() {
   runApp(const MyApp());
@@ -46,7 +45,7 @@ class HomePage extends StatelessWidget {
 
   void _openScenario(BuildContext context, SwipeDemoScenarioConfig scenario) {
     Navigator.of(context).push(
-      NoPopGestureMaterialPageRoute<void>(
+      MaterialPageRoute<void>(
         builder: (_) => SwipeDemoScenarioPage(config: scenario),
       ),
     );
@@ -63,8 +62,8 @@ class HomePage extends StatelessWidget {
         children: [
           const Text(
             "这个 Demo 做了两件事：\n"
-            "1) 禁用 iOS 原生侧滑返回\n"
-            "2) 用 Flutter 自己实现左边缘跟手动画，并统一走 requestPop",
+            "1) canPop = true 时，恢复 iOS 原生侧滑返回\n"
+            "2) canPop = false 时，用左边缘提示动效统一走 requestPop",
           ),
           const SizedBox(height: 16),
           FilledButton(
